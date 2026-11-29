@@ -4,22 +4,23 @@ services:
   # ---------------- Base de données ----------------
   postgres:
     image: postgres:16-alpine
-    restart: unless-stopped # auto restart
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
-    # Pas de "ports" : la base n'est joignable que depuis les autres conteneurs
+    networks:
+      - backend
+    # Pas de "ports" : la base n'est joignable que depuis le réseau "backend"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
-    networks:
-      - backend
-    # ---------------- Administration de la base ----------------
+
+  # ---------------- Administration de la base ----------------
   pgadmin:
     image: dpage/pgadmin4:9
     restart: unless-stopped
@@ -34,13 +35,13 @@ services:
       - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
     ports:
       - "${PGADMIN_PORT:-5050}:80"
+    networks:
+      - backend
     depends_on:
       postgres:
         condition: service_healthy
-    networks:
-      - backend
 
-    # ---------------- CMS headless (API) ----------------
+  # ---------------- CMS headless (API) ----------------
   strapi:
     build: ./backend
     image: tp2/strapi:latest
@@ -64,6 +65,9 @@ services:
       - strapi-uploads:/opt/app/public/uploads
     ports:
       - "${STRAPI_PORT:-1337}:1337"
+    networks:
+      - backend
+      - frontend
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,11 +77,8 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
-    networks:
-      - backend
-      - frontend
 
-    # ---------------- Front-end ----------------
+  # ---------------- Front-end ----------------
   frontend:
     build: ./frontend
     image: tp2/frontend:latest
@@ -87,18 +88,17 @@ services:
       STRAPI_URL: http://strapi:1337
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
+    networks:
+      - frontend
     depends_on:
       strapi:
         condition: service_healthy
-    networks:
-      - frontend
 
+networks:
+  backend:
+  frontend:
 
 volumes:
   pgdata:
   pgadmin-data:
   strapi-uploads:
-
-networks:
-  backend:
-  frontend:
