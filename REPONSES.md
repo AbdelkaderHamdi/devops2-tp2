@@ -220,11 +220,13 @@ Le `frontend/Dockerfile` a **3 étapes `FROM`** (build multi-stage) :
 **Ce qui se retrouve dans l'image finale** : uniquement le serveur Node (`server.js` généré par la
 sortie *standalone*), les `node_modules` réellement utilisés (tracés par Next.js, pas le
 `node_modules` complet), les fichiers statiques `.next/static` et `public/`. Il n'y a **ni code
-source, ni devDependencies, ni outillage de build, ni `npm`** inutile.
+source, ni devDependencies, ni outillage de build** : l'étape `builder` n'est utilisée que pour
+produire les artefacts, elle ne finit pas dans l'image.
 
 **Taille mesurée** : `docker images tp2/frontend` → **334 MB** (contre **1,21 GB** pour l'image Strapi,
-qui embarque son panneau d'administration). L'image de base `node:22-alpine` pèse déjà ~130 Mo ;
-le gain du *standalone* vient de l'absence du `node_modules` complet (~500 Mo dans l'étape `builder`).
+qui embarque son panneau d'administration). L'image de base `node:22-alpine` pèse déjà une bonne
+centaine de Mo ; le gain du *standalone* vient du fait qu'on ne recopie pas tout le `node_modules`
+de l'étape `builder`, seulement les fichiers réellement nécessaires au serveur.
 
 **Sans `output: "standalone"`** : Next.js ne génère pas de dossier `.next/standalone`, donc l'étape
 `runner` échoue sur `COPY --from=builder /app/.next/standalone ./`. Test effectué, erreur exacte :
